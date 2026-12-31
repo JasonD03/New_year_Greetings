@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Happy New Year 2027</title>
+<meta name="claude:search" content="An animated New Year 2027 greeting. Glowing sparks gather to form the year while fireworks burst over a night sky. Tap or click to launch heart, star and ring fireworks, while New Year music plays.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Outfit:wght@300;800&display=swap" rel="stylesheet">
+<style>
+:root{--top:#0a1028;--low:#1b2a52;--glow:#3b5586;--text:#fff6e8;--gold:#ffd27a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--top);color:var(--text);font-family:Outfit,system-ui,sans-serif;font-weight:300;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;background:linear-gradient(var(--top) 35%,var(--low) 80%,var(--glow))}
+main{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none}
+h1{margin:14vh 16px 0;font:italic 500 clamp(2.8rem,10vw,6.5rem)/1 'Cormorant Garamond',Georgia,serif;color:var(--gold);text-shadow:0 0 32px rgba(255,180,90,.45)}
+.wish{margin:auto 24px 8px;font-size:clamp(1.05rem,3.6vw,1.45rem);max-width:30ch;line-height:1.5}
+.small{margin:0 24px 5vh;font-size:.95rem;opacity:.75;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <h1>Happy New Year!</h1>
+  <span class="sr">Year 2027</span>
+  <p class="wish">We wish everyone good health, joy, and many blessings this year.</p>
+  <p class="small"><span id="count"></span><br>Tap anywhere for music and more fireworks.</p>
+</main>
+<script>
+const c=document.getElementById('sky'),x=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colors=['#ffc94d','#ff4d5e','#ff9a3c','#c99bff','#fff1a8'];
+const lamps=Array.from({length:14},()=>({x:Math.random(),y:Math.random(),s:7+Math.random()*10,v:.0002+Math.random()*.0004,p:Math.random()*6}));
+const AC=window.AudioContext||window.webkitAudioContext,audio=AC?new AC():null;
+let bus,loop,level=.9,lastBoom=0;
+const out=audio&&audio.createDynamicsCompressor();if(out)out.connect(audio.destination);
+function music(){
+  if(!audio)return 0;
+  if(bus)bus.disconnect();
+  bus=audio.createGain();bus.gain.value=level;bus.connect(out);
+  const song='C1 F1.5 E.5 F1 A1 G1.5 F.5 G1 A1 F1.5 F.5 A1 c1 d3 d1 c1.5 A.5 A1 F1 G1.5 F.5 G1 A1 F1.5 D.5 D1 C1 F3';
+  const hz={C:262,D:294,E:330,F:349,G:392,A:440,c:523,d:587};
+  let at=0;
+  song.split(' ').forEach(s=>{
+    const f=hz[s[0]],len=Number(s.slice(1))*.55;
+    tone(f,at,len*1.1,.14,'triangle',bus);tone(f*2,at,len,.03,'sine',bus);tone(f/2,at,len,.05,'sine',bus);
+    at+=len;
+  });
+  clearTimeout(loop);loop=setTimeout(music,(at+1)*1000);
+  return at;
+}
+const wake=()=>{if(!audio)return;const go=()=>{if(!bus)music()};audio.state==='running'?go():audio.resume().then(go)};
+setTimeout(wake,0);
+['pointerdown','click','touchend','keydown'].forEach(n=>addEventListener(n,wake));
+function boom(){
+  if(!audio||audio.state!=='running'||audio.currentTime-lastBoom<.25)return;
+  lastBoom=audio.currentTime;
+  const n=audio.sampleRate*.5,b=audio.createBuffer(1,n,audio.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+  const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+  s.buffer=b;f.type='lowpass';f.frequency.value=500+Math.random()*900;g.gain.value=.3*level;
+  s.connect(f).connect(g).connect(out);s.start();
+}
+function tone(f,delay,len,vol,type='sine',out=audio&&audio.destination){
+  if(!audio||audio.state!=='running')return;
+  const t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(out);o.start(t);o.stop(t+len);
+}
+
+let W,H,dots=[],sparks=[],rockets=[],stars=[],last=0;
+const pick=()=>colors[Math.random()*colors.length|0];
+
+function setup(){
+  const r=Math.min(devicePixelRatio||1,2);
+  W=innerWidth||360;H=innerHeight||640;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0);
+  stars=Array.from({length:90},()=>[Math.random()*W,Math.random()*H*.8,Math.random()*1.4+.3,Math.random()*6]);
+  const o=document.createElement('canvas');o.width=W;o.height=H;
+  const g=o.getContext('2d'),size=Math.min(W*.37,H*.3);
+  g.font=`800 ${size}px Outfit, system-ui, sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  g.fillText('2027',W/2,H*.49);
+  const d=g.getImageData(0,0,W,H).data,step=Math.max(4,Math.round(size/38));
+  dots=[];
+  for(let py=0;py<H;py+=step)for(let px=0;px<W;px+=step){
+    if(d[(py*W+px)*4+3]>128)dots.push({tx:px,ty:py,
+      x:still?px:Math.random()*W,y:still?py:H+Math.random()*H*.5,
+      s:step*.34,k:.02+Math.random()*.035,p:Math.random()*6,
+      col:px<W/2-size*.55?'#ff5a5f':px<W/2+size*.55?'#ffc94d':'#ff9a3c'});
+  }
+}
+
+function burst(bx,by){
+  const col=pick(),two=pick(),kind=Math.random()*4|0,n=60;
+  if(sparks.length>900)return;
+  boom();
+  for(let i=0;i<n;i++){
+    const a=i/n*6.283;let ux=Math.cos(a),uy=Math.sin(a),v=4;
+    if(kind===0){ux=Math.sin(a)**3;uy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16}
+    else if(kind===1)v=4*(.65+.35*Math.cos(5*a));
+    else if(kind===3)v=1.5+Math.random()*4;
+    sparks.push({x:bx,y:by,vx:ux*v,vy:uy*v,life:1,col:i%3?col:two});
+  }
+}
+function launch(tx,ty){rockets.push({x:tx,y:H,ty,col:pick()})}
+function dot(a,b,r,col,al){x.globalAlpha=al;x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,6.283);x.fill()}
+
+function frame(t){
+  x.clearRect(0,0,W,H);
+  stars.forEach(s=>dot(s[0],s[1],s[2],'#fff',.35+.3*Math.sin(t/700+s[3])));
+  lamps.forEach(l=>{
+    if(!still){l.y-=l.v;if(l.y<-.05){l.y=1.05;l.x=Math.random()}}
+    const a=l.x*W+Math.sin(t/1400+l.p)*14,b=l.y*H;
+    dot(a,b,l.s*2.4,'#ff9a3c',.09);
+    x.globalAlpha=.75;x.fillStyle='#ff6a3d';x.beginPath();x.roundRect?x.roundRect(a-l.s/2,b-l.s*.65,l.s,l.s*1.3,l.s*.35):x.rect(a-l.s/2,b-l.s*.65,l.s,l.s*1.3);x.fill();
+    dot(a,b+l.s*.25,l.s*.25,'#fff1a8',.9);
+  });
+  if(!still&&t-last>320){launch(W*(.08+Math.random()*.84),H*(.08+Math.random()*.45));last=t}
+  rockets=rockets.filter(r=>{
+    r.y-=Math.max(5,(r.y-r.ty)*.06);
+    for(let i=0;i<8;i++)dot(r.x,r.y+i*5,2,r.col,1-i/8);
+    if(r.y<=r.ty+6){burst(r.x,r.y);return false}
+    return true;
+  });
+  sparks=sparks.filter(p=>{
+    const ox=p.x,oy=p.y;
+    p.x+=p.vx;p.y+=p.vy;p.vx*=.97;p.vy=p.vy*.97+.045;p.life-=.013;
+    if(p.life<=0)return false;
+    x.globalAlpha=p.life;x.strokeStyle=p.col;x.lineWidth=2;
+    x.beginPath();x.moveTo(ox-p.vx*3,oy-p.vy*3);x.lineTo(p.x,p.y);x.stroke();
+    return true;
+  });
+  dots.forEach(d=>{
+    d.x+=(d.tx-d.x)*d.k;d.y+=(d.ty-d.y)*d.k;
+    const tw=still?1:.8+.2*Math.sin(t/350+d.p);
+    dot(d.x,d.y,d.s*2.2,d.col,.12*tw);
+    dot(d.x,d.y,d.s,d.col,tw);
+  });
+  x.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+
+const target=new Date(2027,0,1),count=document.getElementById('count');
+function tick(){
+  const s=Math.ceil((target-Date.now())/1000);
+  const p=n=>String(n).padStart(2,'0');
+  count.textContent=s<=0?'2027 is here. Enjoy your first days.':
+    s<86400?`${p(s/3600|0)}:${p(s/60%60|0)}:${p(s%60)} until midnight`:'';
+}
+tick();setInterval(tick,1000);
+
+addEventListener('pointerdown',e=>{
+  if(!still)dots.forEach(d=>{const dx=d.x-e.clientX,dy=d.y-e.clientY,m=Math.hypot(dx,dy)||1;if(m<110){d.x+=dx/m*(110-m);d.y+=dy/m*(110-m)}});still?burst(e.clientX,e.clientY):launch(e.clientX,Math.min(e.clientY,H*.85))});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')launch(W*(.2+Math.random()*.6),H*.25)});
+let timer;addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(innerWidth!==W||Math.abs(innerHeight-H)>150)setup()},200)});
+document.fonts.load('800 100px Outfit').catch(()=>{}).then(()=>{setup();requestAnimationFrame(frame)});
+</script>
+</body>
+</html>
